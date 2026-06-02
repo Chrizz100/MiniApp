@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#0b0f14">
+  <title>IFS QR-Scanner Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b0f14);
+      --card: var(--tg-theme-secondary-bg-color, #121a22);
+      --text: var(--tg-theme-text-color, #ecf4ff);
+      --hint: var(--tg-theme-hint-color, #91a4b7);
+      --button: var(--tg-theme-button-color, #16a34a);
+      --button-text: var(--tg-theme-button-text-color, #ffffff);
+      --link: var(--tg-theme-link-color, #36c46f);
+      --border: rgba(255,255,255,.12);
+      --shadow: 0 18px 45px rgba(0,0,0,.35);
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: radial-gradient(circle at 20% 0%, rgba(44,204,113,.15), transparent 30%), radial-gradient(circle at 90% 10%, rgba(0,255,180,.10), transparent 28%), var(--bg); color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    body { padding: calc(18px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .hero { display: grid; gap: 14px; margin-bottom: 16px; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; width: fit-content; border: 1px solid rgba(46,204,113,.25); background: rgba(46,204,113,.08); color: #b9ffd4; border-radius: 999px; padding: 7px 11px; font-size: 13px; letter-spacing: .2px; }
+    h1 { margin: 0; font-size: clamp(28px, 8vw, 44px); line-height: 1.02; letter-spacing: -.8px; }
+    .sub { margin: 0; color: var(--hint); font-size: 15px; line-height: 1.55; }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025)), var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin: 14px 0; overflow: hidden; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 560px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+    button, .fileLabel { appearance: none; width: 100%; border: 0; border-radius: 16px; padding: 15px 16px; font-weight: 750; font-size: 15px; cursor: pointer; color: var(--button-text); background: var(--button); box-shadow: 0 10px 22px rgba(22,163,74,.24); text-align: center; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; }
+    button.secondary, .fileLabel.secondary { color: var(--text); background: rgba(255,255,255,.09); box-shadow: none; border: 1px solid var(--border); }
+    button:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.2); }
+    .status { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(0,0,0,.20); border: 1px solid var(--border); font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+    .status.ok { border-color: rgba(46,204,113,.45); }
+    .status.warn { border-color: rgba(247,183,49,.45); }
+    .status.err { border-color: rgba(255,92,92,.45); }
+    .label { color: var(--hint); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 7px; }
+    textarea { width: 100%; min-height: 98px; resize: vertical; border: 1px solid var(--border); border-radius: 16px; padding: 12px; font: inherit; color: var(--text); background: rgba(0,0,0,.18); outline: none; }
+    textarea:focus { border-color: rgba(46,204,113,.55); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; }
+    .small { color: var(--hint); font-size: 13px; line-height: 1.5; }
+    .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .pill { border: 1px solid var(--border); color: var(--hint); border-radius: 999px; padding: 5px 9px; font-size: 12px; background: rgba(0,0,0,.15); }
+    input[type=file] { display: none; }
+    a { color: var(--link); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="badge">📷 Telegram Mini App · QR Check-in</div>
+      <h1>IFS QR-Scanner</h1>
+      <p class="sub">Für den Admin-Check-in: QR-Code scannen, Token prüfen und an den Bot zurückgeben. Der QR-Code enthält nur den Check-in-Token – keine Statsdaten.</p>
+    </section>
+
+    <section class="card">
+      <div class="row"><div><div class="label">Status</div><div id="envPill" class="pill">Prüfe Telegram WebApp…</div></div><div id="versionPill" class="pill">Version unbekannt</div></div>
+      <div id="status" class="status warn" style="margin-top:12px;">Initialisiere Scanner…</div>
+    </section>
+
+    <section class="card">
+      <div class="label">Native Telegram-Kamera</div>
+      <div class="grid two"><button id="scanBtn" type="button">📷 QR-Scanner öffnen</button><button id="closeScanBtn" type="button" class="secondary">Scanner schließen</button></div>
+      <p class="small">Diese Funktion nutzt Telegrams nativen QR-Scanner innerhalb der Mini App. Wenn dein Telegram-Client sie nicht unterstützt oder Kamerarechte fehlen, nutze unten den Foto-/Text-Fallback.</p>
+    </section>
+
+    <section class="card">
+      <div class="label">Letzter Scan</div>
+      <div id="resultBox" class="status">Noch kein QR-Code gescannt.</div>
+      <div class="grid two" style="margin-top:10px;"><button id="sendBtn" type="button" disabled>✅ An Bot senden</button><button id="openLinkBtn" type="button" class="secondary" disabled>Telegram-Link öffnen</button></div>
+      <div class="grid two" style="margin-top:10px;"><button id="copyBtn" type="button" class="secondary" disabled>Kopieren</button><button id="clearBtn" type="button" class="secondary">Zurücksetzen</button></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Fallback ohne nativen Scanner</div>
+      <textarea id="manualInput" placeholder="Hier Telegram-Link, checkin_TOKEN oder rohen Token einfügen…"></textarea>
+      <div class="grid two" style="margin-top:10px;"><button id="manualBtn" type="button" class="secondary">Text prüfen</button><label for="imageInput" class="fileLabel secondary">QR-Bild wählen</label></div>
+      <input id="imageInput" type="file" accept="image/*">
+      <p class="small">Der Bild-Fallback nutzt die Browser-Funktion BarcodeDetector, falls sie auf dem Gerät verfügbar ist. Der zuverlässigste Weg bleibt der native Telegram-QR-Scanner oben.</p>
+    </section>
+
+    <section class="card">
+      <div class="label">Technische Ausgabe</div>
+      <div id="debugBox" class="status mono">Warte auf Scan…</div>
+      <p class="small">Erwartetes Bot-Payload-Format: <span class="mono">{"action":"qr_checkin_scan","qr_text":"…","token":"…"}</span></p>
+    </section>
+  </main>
+<script>
+(function () {
+  "use strict";
+  const EXPECTED_PREFIX = "checkin_";
+  const AUTO_CLOSE_AFTER_SEND = false;
+  const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  const $ = (id) => document.getElementById(id);
+  const state = { lastRaw: "", lastToken: "", lastPayload: null, lastHandledAt: 0 };
+
+  function setStatus(message, type = "warn") { const box = $("status"); box.className = "status " + type; box.textContent = message; }
+  function setDebug(value) { $("debugBox").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2); }
+
+  function normalizeTelegramDeepLink(text) {
+    if (!text) return "";
+    const raw = String(text).trim();
+    if (raw.startsWith(EXPECTED_PREFIX)) return raw;
+    try {
+      const url = new URL(raw);
+      const startValue = url.searchParams.get("start") || url.searchParams.get("startapp") || url.searchParams.get("startattach");
+      if (startValue && startValue.startsWith(EXPECTED_PREFIX)) return startValue;
+    } catch (_) {}
+    const found = raw.match(/(?:start|startapp|startattach)=((?:checkin_)[A-Za-z0-9._~:-]+)/i);
+    if (found && found[1]) return found[1];
+    const embedded = raw.match(/(checkin_[A-Za-z0-9._~:-]+)/i);
+    if (embedded && embedded[1]) return embedded[1];
+    if (/^[A-Za-z0-9._~:-]{24,}$/.test(raw)) return raw;
+    return "";
+  }
+
+  function buildPayload(qrText, source) {
+    const token = normalizeTelegramDeepLink(qrText);
+    return { version: 1, action: "qr_checkin_scan", source: source || "telegram_mini_app", qr_text: String(qrText || "").trim(), token: token, scanned_at: new Date().toISOString(), platform: TG ? TG.platform : "outside_telegram", webapp_version: TG ? TG.version : "" };
+  }
+
+  function handleScannedText(text, source) {
+    const raw = String(text || "").trim();
+    if (!raw) { setStatus("Kein QR-Inhalt empfangen.", "err"); return false; }
+    const now = Date.now();
+    if (raw === state.lastRaw && now - state.lastHandledAt < 1200) return true;
+    state.lastHandledAt = now;
+    const payload = buildPayload(raw, source);
+    state.lastRaw = raw; state.lastToken = payload.token; state.lastPayload = payload;
+    $("resultBox").className = payload.token ? "status ok" : "status warn";
+    $("resultBox").textContent = "QR-Inhalt:\n" + raw + "\n\nErkannter Token:\n" + (payload.token || "Kein checkin_-Token erkannt");
+    $("sendBtn").disabled = !payload.token;
+    $("copyBtn").disabled = false;
+    $("openLinkBtn").disabled = !/^https:\/\/t\.me\/|^https:\/\/telegram\.me\/|^tg:\/\//i.test(raw);
+    setDebug(payload);
+    if (payload.token) { setStatus("QR-Code erkannt. Jetzt „An Bot senden“ tippen.", "ok"); if (TG && TG.HapticFeedback) TG.HapticFeedback.notificationOccurred("success"); }
+    else { setStatus("QR-Code gelesen, aber kein checkin_-Token erkannt. Bitte prüfen.", "warn"); if (TG && TG.HapticFeedback) TG.HapticFeedback.notificationOccurred("warning"); }
+    return true;
+  }
+
+  function sendToBot() {
+    if (!state.lastPayload || !state.lastPayload.token) { setStatus("Es gibt keinen gültigen Check-in-Token zum Senden.", "err"); return; }
+    if (!TG || typeof TG.sendData !== "function") { setStatus("Telegram WebApp.sendData ist nicht verfügbar. Öffne diese Seite über den WebApp-Button im Bot.", "err"); return; }
+    try {
+      TG.sendData(JSON.stringify(state.lastPayload));
+      setStatus("Scan wurde an den Bot gesendet. Der Bot führt jetzt den Check-in aus.", "ok");
+      if (TG.HapticFeedback) TG.HapticFeedback.notificationOccurred("success");
+      if (AUTO_CLOSE_AFTER_SEND && typeof TG.close === "function") setTimeout(() => TG.close(), 500);
+    } catch (err) { setStatus("Senden an Bot fehlgeschlagen: " + (err && err.message ? err.message : err), "err"); }
+  }
+
+  function openNativeScanner() {
+    if (!TG) { setStatus("Diese Seite läuft nicht innerhalb einer Telegram Mini App.", "err"); return; }
+    if (typeof TG.showScanQrPopup !== "function") { setStatus("Dein Telegram-Client unterstützt showScanQrPopup nicht. Bitte Telegram aktualisieren oder Foto-/Text-Fallback nutzen.", "err"); return; }
+    try {
+      const opened = TG.showScanQrPopup({ text: "Agent-QR-Code scannen" }, function (qrText) { handleScannedText(qrText, "showScanQrPopup_callback"); return true; });
+      if (opened === false) setStatus("QR-Scanner konnte nicht geöffnet werden. Bitte Kamerarechte prüfen.", "err");
+      else { setStatus("Scanner geöffnet. QR-Code des Agenten in die Kamera halten.", "ok"); if (TG.HapticFeedback) TG.HapticFeedback.impactOccurred("light"); }
+    } catch (err) { setStatus("QR-Scanner-Fehler: " + (err && err.message ? err.message : err), "err"); }
+  }
+
+  function closeNativeScanner() {
+    if (TG && typeof TG.closeScanQrPopup === "function") { try { TG.closeScanQrPopup(); setStatus("Scanner geschlossen.", "warn"); } catch (err) { setStatus("Scanner konnte nicht geschlossen werden: " + err, "err"); } }
+    else setStatus("closeScanQrPopup ist nicht verfügbar.", "warn");
+  }
+
+  async function copyLast() { const txt = state.lastRaw || $("resultBox").textContent; try { await navigator.clipboard.writeText(txt); setStatus("Inhalt kopiert.", "ok"); } catch (err) { setStatus("Kopieren fehlgeschlagen. Bitte manuell markieren.", "err"); } }
+  function openScannedLink() { if (!state.lastRaw) return; if (/^tg:\/\//i.test(state.lastRaw) && TG && typeof TG.openTelegramLink === "function") { TG.openTelegramLink(state.lastRaw); return; } if (/^https:\/\/t\.me\/|^https:\/\/telegram\.me\//i.test(state.lastRaw)) { if (TG && typeof TG.openTelegramLink === "function") TG.openTelegramLink(state.lastRaw); else window.location.href = state.lastRaw; } }
+
+  async function scanImageWithBarcodeDetector(file) {
+    if (!("BarcodeDetector" in window)) { setStatus("BarcodeDetector ist auf diesem Gerät nicht verfügbar. Nutze den nativen Telegram-Scanner oder sende das QR-Foto direkt an den Bot.", "err"); return; }
+    try { const bitmap = await createImageBitmap(file); const detector = new BarcodeDetector({ formats: ["qr_code"] }); const codes = await detector.detect(bitmap); if (!codes || codes.length === 0) { setStatus("Im Bild wurde kein QR-Code gefunden.", "err"); return; } handleScannedText(codes[0].rawValue, "image_BarcodeDetector"); }
+    catch (err) { setStatus("Bild-Scan fehlgeschlagen: " + (err && err.message ? err.message : err), "err"); }
+  }
+
+  function clearAll() { state.lastRaw = ""; state.lastToken = ""; state.lastPayload = null; $("resultBox").className = "status"; $("resultBox").textContent = "Noch kein QR-Code gescannt."; $("debugBox").textContent = "Warte auf Scan…"; $("sendBtn").disabled = true; $("copyBtn").disabled = true; $("openLinkBtn").disabled = true; $("manualInput").value = ""; setStatus("Bereit für neuen Scan.", "warn"); }
+
+  function initTelegram() {
+    if (!TG) { $("envPill").textContent = "Außerhalb Telegram"; $("versionPill").textContent = "Kein WebApp SDK"; setStatus("Diese Seite muss als Telegram Mini App geöffnet werden. Für lokale Tests kannst du unten manuell Text einfügen.", "warn"); return; }
+    try { TG.ready(); TG.expand(); if (TG.setHeaderColor) TG.setHeaderColor("#0b0f14"); if (TG.setBackgroundColor) TG.setBackgroundColor("#0b0f14"); } catch (_) {}
+    $("envPill").textContent = "Telegram Mini App aktiv";
+    $("versionPill").textContent = "WebApp " + (TG.version || "?") + " · " + (TG.platform || "?");
+    const supportsScan = typeof TG.showScanQrPopup === "function" && (!TG.isVersionAtLeast || TG.isVersionAtLeast("6.4"));
+    setStatus(supportsScan ? "Bereit. Tippe auf „QR-Scanner öffnen“." : "Telegram Mini App aktiv, aber nativer QR-Scanner nicht verfügbar. Telegram aktualisieren oder Fallback nutzen.", supportsScan ? "ok" : "warn");
+    if (TG.onEvent) {
+      TG.onEvent("qrTextReceived", function (eventData) { const data = eventData && eventData.data ? eventData.data : eventData; handleScannedText(data, "qrTextReceived_event"); });
+      TG.onEvent("scanQrPopupClosed", function () { setStatus(state.lastPayload && state.lastPayload.token ? "Scanner geschlossen. QR erkannt." : "Scanner geschlossen.", "warn"); });
+    }
+    if (TG.MainButton) { TG.MainButton.setText("✅ Scan an Bot senden"); TG.MainButton.onClick(sendToBot); TG.MainButton.hide(); }
+  }
+  function updateMainButton() { if (!TG || !TG.MainButton) return; if (state.lastPayload && state.lastPayload.token) TG.MainButton.show(); else TG.MainButton.hide(); }
+
+  $("scanBtn").addEventListener("click", openNativeScanner);
+  $("closeScanBtn").addEventListener("click", closeNativeScanner);
+  $("sendBtn").addEventListener("click", sendToBot);
+  $("copyBtn").addEventListener("click", copyLast);
+  $("openLinkBtn").addEventListener("click", openScannedLink);
+  $("clearBtn").addEventListener("click", clearAll);
+  $("manualBtn").addEventListener("click", function () { handleScannedText($("manualInput").value, "manual_input"); });
+  $("imageInput").addEventListener("change", function (ev) { const file = ev.target.files && ev.target.files[0]; if (file) scanImageWithBarcodeDetector(file); });
+  setInterval(updateMainButton, 250);
+  initTelegram();
+})();
+</script>
+</body>
+</html>
