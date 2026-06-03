@@ -92,7 +92,7 @@
 (function () {
   "use strict";
   const EXPECTED_PREFIX = "checkin_";
-  const AUTO_CLOSE_AFTER_SEND = false;
+  const AUTO_CLOSE_AFTER_SEND = true;
   const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const $ = (id) => document.getElementById(id);
   const state = { lastRaw: "", lastToken: "", lastPayload: null, lastHandledAt: 0 };
@@ -145,10 +145,11 @@
     if (!state.lastPayload || !state.lastPayload.token) { setStatus("Es gibt keinen gültigen Check-in-Token zum Senden.", "err"); return; }
     if (!TG || typeof TG.sendData !== "function") { setStatus("Telegram WebApp.sendData ist nicht verfügbar. Öffne diese Seite über den WebApp-Button im Bot.", "err"); return; }
     try {
-      TG.sendData(JSON.stringify(state.lastPayload));
-      setStatus("Scan wurde an den Bot gesendet. Der Bot führt jetzt den Check-in aus.", "ok");
+      const jsonPayload = JSON.stringify(state.lastPayload);
+      TG.sendData(jsonPayload);
+      setStatus("Scan wurde an den Bot gesendet. Die Mini App wird geschlossen. Danach muss im Chat eine Bot-Bestätigung erscheinen.", "ok");
       if (TG.HapticFeedback) TG.HapticFeedback.notificationOccurred("success");
-      if (AUTO_CLOSE_AFTER_SEND && typeof TG.close === "function") setTimeout(() => TG.close(), 500);
+      if (AUTO_CLOSE_AFTER_SEND && typeof TG.close === "function") setTimeout(() => TG.close(), 900);
     } catch (err) { setStatus("Senden an Bot fehlgeschlagen: " + (err && err.message ? err.message : err), "err"); }
   }
 
